@@ -101,6 +101,76 @@
             background: #fee2e2;
             color: #991b1b;
         }
+        .status-idle {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+
+        .btn-history {
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #cbd5e1;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .btn-history:hover {
+            background: #e2e8f0;
+        }
+        .history-panel {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+        }
+        .history-panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .history-item {
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .history-meta {
+            font-size: 11px;
+            color: var(--muted);
+            font-weight: 600;
+        }
+        .history-summary {
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--text);
+            font-family: 'Courier New', monospace;
+            word-break: break-word;
+        }
+        .history-actions {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+            flex-shrink: 0;
+        }
 
         .layout {
             display: grid;
@@ -645,9 +715,9 @@
         <h1>สร้างเลขพัสดุไปรษณีย์ (<span id="header-format-label">วาง Excel 2 ช่อง (ไม่มี TH)</span>)</h1>
         <div class="target-box">
             <label>จำนวนงานส่งทั้งหมด:</label>
-            <input type="number" id="target-total" value="300" min="1" oninput="updateAll()">
+            <input type="number" id="target-total" value="" placeholder="เช่น 300" min="1" oninput="updateAll()">
             <span>ชิ้น</span>
-            <span id="target-badge" class="target-status status-ok">ครบ 300 / 300</span>
+            <span id="target-badge" class="target-status status-idle">กรอกจำนวนงานส่งทั้งหมด</span>
         </div>
     </div>
 
@@ -656,8 +726,13 @@
         <div class="card">
             <div class="card-header">
                 <h2>คีย์ชุดเลขที่ (บวกเดินหน้าอัตโนมัติ)</h2>
-                <button class="btn-fill" onclick="resetBatches()">ล้างค่าใหม่</button>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn-history" onclick="toggleHistory()">📜 ประวัติ (<span id="history-count">0</span>)</button>
+                    <button type="button" class="btn-fill" onclick="resetBatches()">ล้างค่าใหม่</button>
+                </div>
             </div>
+
+            <div id="history-panel" class="history-panel" style="display:none;"></div>
 
             <div class="batch-scroll-wrap">
                 <div class="batch-head-labels">
@@ -706,6 +781,8 @@
 <script>
 const DEFAULT_FORMAT_KEY = 'postal_default_format';
 const CUSTOM_FORMAT_KEY = 'postal_custom_format';
+const HISTORY_KEY = 'postal_history';
+const MAX_HISTORY = 20;
 
 const DEFAULT_CUSTOM_CONFIG = {
     enabled: [true, true, true, true, true],
@@ -791,8 +868,7 @@ let defaultFormat = loadDefaultFormat();
 let currentFormat = defaultFormat;
 
 let batches = [
-    { prefix: "RJ 3390", start: "1681", qty: 100 },
-    { prefix: "RJ 3390", start: "2001", qty: 200 }
+    { prefix: "", start: "", qty: "" }
 ];
 
 function escapeAttr(val) {
@@ -1188,9 +1264,9 @@ function fillRemaining(index) {
 }
 
 function resetBatches() {
-    const target = parseInt(document.getElementById('target-total').value || '300', 10);
+    document.getElementById('target-total').value = '';
     batches = [
-        { prefix: "RJ 3390", start: "1681", qty: target }
+        { prefix: "", start: "", qty: "" }
     ];
     renderBatchInputs();
     updateResultsOnly();
@@ -1253,7 +1329,10 @@ function updateResultsOnly() {
     const badge = document.getElementById('target-badge');
 
     const diff = target - sumQty;
-    if (diff === 0) {
+    if (target <= 0) {
+        badge.className = 'target-status status-idle';
+        badge.textContent = sumQty === 0 ? 'กรอกจำนวนงานส่งทั้งหมด' : `รวม ${sumQty} ชิ้น`;
+    } else if (diff === 0) {
         badge.className = 'target-status status-ok';
         badge.textContent = `✓ ครบพอดี ${sumQty} / ${target} ชิ้น`;
     } else if (diff > 0) {
@@ -1398,7 +1477,145 @@ function updateResultsOnly() {
     }
 }
 
+function loadHistory() {
+    try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function saveHistory(list) {
+    try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    } catch (e) {}
+}
+
+function updateHistoryCount() {
+    const el = document.getElementById('history-count');
+    if (el) el.textContent = loadHistory().length;
+}
+
+function recordHistory(rows) {
+    if (!rows || rows.length === 0) return;
+    const targetVal = document.getElementById('target-total').value;
+    const target = targetVal ? parseInt(targetVal, 10) : 0;
+    const cleanBatches = batches
+        .filter(b => String(b.prefix || '').trim() || String(b.start || '').trim() || (parseInt(b.qty, 10) || 0) > 0)
+        .map(b => ({
+            prefix: formatPrefix(b.prefix),
+            start: String(b.start || '').trim(),
+            qty: Math.max(0, parseInt(b.qty || '0', 10))
+        }));
+    if (cleanBatches.length === 0) return;
+
+    const now = new Date();
+    const savedAt = now.toLocaleString('th-TH', {
+        day: '2-digit', month: '2-digit', year: '2-digit',
+        hour: '2-digit', minute: '2-digit'
+    });
+
+    const list = loadHistory();
+    const batchSig = JSON.stringify(cleanBatches);
+    if (list.length > 0 && list[0].target === target && JSON.stringify(list[0].batches) === batchSig) {
+        list[0].savedAt = savedAt;
+        list[0].totalRows = rows.length;
+    } else {
+        list.unshift({
+            id: Date.now(),
+            savedAt,
+            target,
+            totalRows: rows.length,
+            batches: cleanBatches
+        });
+    }
+    const trimmed = list.slice(0, MAX_HISTORY);
+    saveHistory(trimmed);
+    updateHistoryCount();
+    const panel = document.getElementById('history-panel');
+    if (panel && panel.style.display !== 'none') {
+        renderHistoryPanel();
+    }
+}
+
+function toggleHistory() {
+    const panel = document.getElementById('history-panel');
+    if (!panel) return;
+    const isHidden = panel.style.display === 'none' || !panel.style.display;
+    panel.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) renderHistoryPanel();
+}
+
+function renderHistoryPanel() {
+    const panel = document.getElementById('history-panel');
+    if (!panel) return;
+    const list = loadHistory();
+    if (list.length === 0) {
+        panel.innerHTML = `
+            <div class="history-panel-head">
+                <span>ประวัติการสร้างเลขพัสดุ (บันทึกอัตโนมัติเมื่อคัดลอก Excel)</span>
+            </div>
+            <div style="font-size:13px; color:#94a3b8; text-align:center; padding:8px;">ยังไม่มีประวัติ</div>
+        `;
+        return;
+    }
+    const itemsHtml = list.map(item => {
+        const summary = (item.batches || []).map(b => `${b.prefix || '-'} ${b.start || '-'} (${b.qty})`).join(' + ');
+        return `
+            <div class="history-item">
+                <div>
+                    <div class="history-meta">${escapeAttr(item.savedAt)} • ${item.totalRows} ชิ้น</div>
+                    <div class="history-summary">${escapeAttr(summary)}</div>
+                </div>
+                <div class="history-actions">
+                    <button type="button" class="btn-fill" onclick="loadHistoryItem(${item.id})">เรียกใช้</button>
+                    <button type="button" class="btn-icon" style="width:28px; height:28px; font-size:14px;" title="ลบรายการนี้" onclick="deleteHistoryItem(${item.id})">×</button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    panel.innerHTML = `
+        <div class="history-panel-head">
+            <span>ประวัติล่าสุด (${list.length})</span>
+            <button type="button" class="btn-mini" onclick="clearHistory()">ล้างประวัติทั้งหมด</button>
+        </div>
+        <div class="history-list">${itemsHtml}</div>
+    `;
+}
+
+function loadHistoryItem(id) {
+    const list = loadHistory();
+    const item = list.find(x => x.id === id);
+    if (!item) return;
+    document.getElementById('target-total').value = item.target > 0 ? String(item.target) : '';
+    batches = (item.batches && item.batches.length > 0)
+        ? item.batches.map(b => ({ prefix: b.prefix || '', start: b.start || '', qty: b.qty ?? '' }))
+        : [{ prefix: '', start: '', qty: '' }];
+    const panel = document.getElementById('history-panel');
+    if (panel) panel.style.display = 'none';
+    renderBatchInputs();
+    updateResultsOnly();
+    showToastMessage(`📜 โหลดข้อมูลจากประวัติ (${item.totalRows} ชิ้น) แล้ว`);
+}
+
+function deleteHistoryItem(id) {
+    const list = loadHistory().filter(x => x.id !== id);
+    saveHistory(list);
+    updateHistoryCount();
+    renderHistoryPanel();
+}
+
+function clearHistory() {
+    saveHistory([]);
+    updateHistoryCount();
+    renderHistoryPanel();
+}
+
 function updateAll() {
+    updateHistoryCount();
     renderFormatBar();
     renderBatchInputs();
     updateResultsOnly();
@@ -1407,6 +1624,8 @@ function updateAll() {
 function copyExcel() {
     const rows = generateAllRows();
     if (rows.length === 0) return;
+
+    recordHistory(rows);
 
     const tsv = rows.map(r => formatRowForTsv(r, currentFormat)).join('\n');
     const label = getFormatMeta(currentFormat).label;
