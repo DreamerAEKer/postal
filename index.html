@@ -171,6 +171,34 @@
             align-items: center;
             flex-shrink: 0;
         }
+        .btn-track,
+        .btn-track-row {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #fef2f2;
+            color: var(--primary-dark);
+            border: 1px solid #fecaca;
+            border-radius: 6px;
+            font-weight: 700;
+            text-decoration: none;
+            transition: 0.12s;
+            white-space: nowrap;
+        }
+        .btn-track {
+            padding: 6px 8px;
+            font-size: 12px;
+        }
+        .btn-track-row {
+            padding: 2px 6px;
+            font-size: 12px;
+            margin-left: 4px;
+        }
+        .btn-track:hover,
+        .btn-track-row:hover {
+            background: #fee2e2;
+            border-color: #f87171;
+        }
 
         .layout {
             display: grid;
@@ -1307,6 +1335,31 @@ function getRowTokenValues(r) {
     return [r.prefixLetters, r.prefixDigits, r.mid4, r.chk, 'TH'];
 }
 
+function getCompactTrackingCode(r) {
+    return `${r.prefixLetters}${r.prefixDigits}${r.mid4}${r.chk}TH`;
+}
+
+function getTrackUrl(code) {
+    return `https://track.thailandpost.com/?trackNumber=${encodeURIComponent(code)}`;
+}
+
+function getHistoryFirstTrackingCode(item) {
+    const list = (item && Array.isArray(item.batches)) ? item.batches : [];
+    for (const b of list) {
+        const prefix = formatPrefix(b.prefix);
+        const letters = getPrefixLetters(prefix);
+        const p4 = getPrefix4Digits(prefix);
+        const startNum = extractStart4Digits(b.start);
+        const qty = Math.max(0, parseInt(b.qty || '0', 10));
+        if (letters.length === 2 && startNum !== null && qty > 0) {
+            const mid4 = String(startNum % 10000).padStart(4, '0');
+            const chk = calcCheckDigit(p4, mid4);
+            return `${letters}${p4}${mid4}${chk}TH`;
+        }
+    }
+    return '';
+}
+
 function formatRowForTsv(r, fmt) {
     if (fmt === '2_noth') {
         return `${r.prefixPart} ${r.mid4}\t${r.chk}`;
@@ -1418,13 +1471,18 @@ function updateResultsOnly() {
         return;
     }
 
+    const rowTrackCell = (r) => {
+        const code = getCompactTrackingCode(r);
+        return `<td style="text-align:right; white-space:nowrap;"><span class="batch-tag">ชุด ${r.batchNo}</span><a class="btn-track-row" href="${getTrackUrl(code)}" target="_blank" rel="noopener" title="ตรวจสอบ ${escapeAttr(code)} ที่ track.thailandpost.com">🔍</a></td>`;
+    };
+
     if (currentFormat === '2_noth') {
         tbody.innerHTML = rows.map(r => `
             <tr>
                 <td><strong>${r.no}</strong></td>
                 <td><span class="code-col1">${r.prefixPart} ${r.mid4}</span></td>
                 <td style="text-align:center;"><span class="code-col2">${r.chk}</span></td>
-                <td style="text-align:right;"><span class="batch-tag">ชุด ${r.batchNo}</span></td>
+                ${rowTrackCell(r)}
             </tr>
         `).join('');
     } else if (currentFormat === '1') {
@@ -1432,7 +1490,7 @@ function updateResultsOnly() {
             <tr>
                 <td><strong>${r.no}</strong></td>
                 <td><span class="code-col1">${r.prefixPart} ${r.mid4} ${r.chk} TH</span></td>
-                <td style="text-align:right;"><span class="batch-tag">ชุด ${r.batchNo}</span></td>
+                ${rowTrackCell(r)}
             </tr>
         `).join('');
     } else if (currentFormat === '3') {
@@ -1442,7 +1500,7 @@ function updateResultsOnly() {
                 <td><span class="code-col1">${r.prefixPart} ${r.mid4}</span></td>
                 <td style="text-align:center;"><span class="code-col2">${r.chk}</span></td>
                 <td style="text-align:center;"><span class="code-col-th">TH</span></td>
-                <td style="text-align:right;"><span class="batch-tag">ชุด ${r.batchNo}</span></td>
+                ${rowTrackCell(r)}
             </tr>
         `).join('');
     } else if (currentFormat === 'custom') {
@@ -1461,7 +1519,7 @@ function updateResultsOnly() {
                 <tr>
                     <td><strong>${r.no}</strong></td>
                     ${cells}
-                    <td style="text-align:right;"><span class="batch-tag">ชุด ${r.batchNo}</span></td>
+                    ${rowTrackCell(r)}
                 </tr>
             `;
         }).join('');
@@ -1471,7 +1529,7 @@ function updateResultsOnly() {
                 <td><strong>${r.no}</strong></td>
                 <td><span class="code-col1">${r.prefixPart} ${r.mid4} ${r.chk}</span></td>
                 <td style="text-align:center;"><span class="code-col-th">TH</span></td>
-                <td style="text-align:right;"><span class="batch-tag">ชุด ${r.batchNo}</span></td>
+                ${rowTrackCell(r)}
             </tr>
         `).join('');
     }
@@ -1563,6 +1621,10 @@ function renderHistoryPanel() {
     }
     const itemsHtml = list.map(item => {
         const summary = (item.batches || []).map(b => `${b.prefix || '-'} ${b.start || '-'} (${b.qty})`).join(' + ');
+        const firstCode = getHistoryFirstTrackingCode(item);
+        const trackLink = firstCode
+            ? `<a class="btn-track" href="${getTrackUrl(firstCode)}" target="_blank" rel="noopener" title="ตรวจสอบเลขแรก (${escapeAttr(firstCode)}) ที่ track.thailandpost.com">🔍 เช็ก</a>`
+            : '';
         return `
             <div class="history-item">
                 <div>
@@ -1570,6 +1632,7 @@ function renderHistoryPanel() {
                     <div class="history-summary">${escapeAttr(summary)}</div>
                 </div>
                 <div class="history-actions">
+                    ${trackLink}
                     <button type="button" class="btn-fill" onclick="loadHistoryItem(${item.id})">เรียกใช้</button>
                     <button type="button" class="btn-icon" style="width:28px; height:28px; font-size:14px;" title="ลบรายการนี้" onclick="deleteHistoryItem(${item.id})">×</button>
                 </div>
