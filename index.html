@@ -67,7 +67,7 @@
             font-weight: 600;
         }
         .target-box input {
-            width: 96px;
+            width: 116px;
             padding: 6px 10px;
             font-size: 18px;
             font-weight: 800;
@@ -743,7 +743,7 @@
         <h1>สร้างเลขพัสดุไปรษณีย์ (<span id="header-format-label">วาง Excel 2 ช่อง (ไม่มี TH)</span>)</h1>
         <div class="target-box">
             <label>จำนวนงานส่งทั้งหมด:</label>
-            <input type="number" id="target-total" value="" placeholder="เช่น 300" min="1" oninput="updateAll()">
+            <input type="number" id="target-total" value="" min="1" oninput="updateAll()">
             <span>ชิ้น</span>
             <span id="target-badge" class="target-status status-idle">กรอกจำนวนงานส่งทั้งหมด</span>
         </div>
@@ -1228,13 +1228,13 @@ function renderBatchInputs() {
         return `
             <div class="batch-row">
                 <div class="batch-num">${i + 1}</div>
-                <input type="text" class="inp" maxlength="7" value="${escapeAttr(b.prefix)}" placeholder="RJ 3390"
+                <input type="text" class="inp" maxlength="7" value="${escapeAttr(b.prefix)}"
                     oninput="onBatchChange(${i}, 'prefix', this.value)">
-                <input type="text" class="inp" maxlength="4" value="${escapeAttr(b.start)}" placeholder="1681"
+                <input type="text" class="inp" maxlength="4" value="${escapeAttr(b.start)}"
                     oninput="onBatchChange(${i}, 'start', this.value)">
                 <div class="digit-box ${digit === '-' ? 'empty' : ''}" id="digit-box-${i}"
                     title="Check Digit คำนวณอัตโนมัติ">${digit}</div>
-                <input type="number" class="inp inp-qty" min="0" value="${escapeAttr(b.qty)}" placeholder="จำนวน"
+                <input type="number" class="inp inp-qty" min="0" value="${escapeAttr(b.qty)}"
                     oninput="onBatchChange(${i}, 'qty', this.value)">
                 <div style="display:flex; gap:4px; align-items:center; justify-content:flex-end;">
                     <button type="button" class="btn-fill" id="fill-btn-${i}"
