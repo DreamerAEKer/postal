@@ -617,6 +617,28 @@
             border-color: var(--primary);
             color: var(--primary);
         }
+        .add-batch-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .btn-add-same {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1e40af;
+        }
+        .btn-add-same:hover {
+            background: #dbeafe;
+            border-color: #2563eb;
+            color: #1e3a8a;
+        }
+        .key-hint {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 8px;
+            text-align: center;
+        }
         .btn-copy {
             background: var(--success);
             color: white;
@@ -786,7 +808,11 @@
                 <div id="batch-list"></div>
             </div>
 
-            <button class="btn btn-add" onclick="addBatch()">+ เพิ่มชุดเลขที่</button>
+            <div class="add-batch-actions">
+                <button type="button" class="btn btn-add" style="margin-top:0;" onclick="addBatch(false)">+ เพิ่มชุดใหม่</button>
+                <button type="button" class="btn btn-add btn-add-same" style="margin-top:0;" onclick="addBatch(true)">+ ใช้หมวดเดิม</button>
+            </div>
+            <div class="key-hint">💡 กด <b>Enter</b> ที่ช่องจำนวน (เมื่อยังไม่ครบยอด) เพื่อยกเลขถัดไปลงบรรทัดใหม่อัตโนมัติ</div>
         </div>
 
         <!-- ฝั่งขวา: แสดงผล ลำดับ และ เลขที่ -->
@@ -1246,7 +1272,8 @@ function renderBatchInputs() {
                 <div class="digit-box ${digit === '-' ? 'empty' : ''}" id="digit-box-${i}"
                     title="Check Digit คำนวณอัตโนมัติ">${digit}</div>
                 <input type="number" class="inp inp-qty" id="qty-inp-${i}" min="0" value="${escapeAttr(b.qty)}"
-                    oninput="onBatchChange(${i}, 'qty', this.value, this)">
+                    oninput="onBatchChange(${i}, 'qty', this.value, this)"
+                    onkeydown="onQtyKeydown(event, ${i})">
                 <div style="display:flex; gap:4px; align-items:center; justify-content:flex-end;">
                     <button type="button" class="btn-fill" id="fill-btn-${i}"
                         style="display:${showFill ? 'inline-flex' : 'none'};"
@@ -1303,16 +1330,54 @@ function onBatchChange(index, field, val, inputEl) {
     }
 }
 
-function addBatch() {
-    const lastPrefix = batches.length > 0 ? batches[batches.length - 1].prefix : "RJ 3390";
+function onQtyKeydown(event, index) {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+
+    const target = parseInt(document.getElementById('target-total').value || '0', 10);
+    const sumQty = batches.reduce((acc, b) => acc + (parseInt(b.qty, 10) || 0), 0);
+    if (target <= 0 || sumQty >= target) return;
+
+    const b = batches[index];
+    const startNum = extractStart4Digits(b.start);
+    const qty = Math.max(0, parseInt(b.qty || '0', 10));
+    const nextStart = (startNum !== null && qty > 0)
+        ? String((startNum + qty) % 10000).padStart(4, '0')
+        : "";
 
     batches.push({
-        prefix: lastPrefix,
+        prefix: b.prefix || "",
+        start: nextStart,
+        qty: ""
+    });
+    const newIdx = batches.length - 1;
+    renderBatchInputs();
+    updateResultsOnly();
+
+    const focusId = nextStart ? `qty-inp-${newIdx}` : `start-inp-${newIdx}`;
+    const nextEl = document.getElementById(focusId);
+    if (nextEl && typeof nextEl.focus === 'function') {
+        nextEl.focus();
+    }
+}
+
+function addBatch(keepPrefix = false) {
+    const prefix = (keepPrefix && batches.length > 0) ? (batches[batches.length - 1].prefix || "") : "";
+
+    batches.push({
+        prefix,
         start: "",
         qty: ""
     });
+    const newIdx = batches.length - 1;
     renderBatchInputs();
     updateResultsOnly();
+
+    const focusId = (keepPrefix && prefix) ? `start-inp-${newIdx}` : `prefix-inp-${newIdx}`;
+    const nextEl = document.getElementById(focusId);
+    if (nextEl && typeof nextEl.focus === 'function') {
+        nextEl.focus();
+    }
 }
 
 function removeBatch(index) {
