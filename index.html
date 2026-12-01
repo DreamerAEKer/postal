@@ -20,6 +20,9 @@
             --text: #1e293b;
             --muted: #64748b;
         }
+        html {
+            scrollbar-gutter: stable;
+        }
         * {
             box-sizing: border-box;
             font-family: 'Sarabun', sans-serif;
@@ -88,6 +91,14 @@
             font-weight: 700;
             padding: 5px 12px;
             border-radius: 20px;
+            width: 235px;
+            text-align: center;
+            white-space: nowrap;
+            flex-shrink: 0;
+            font-variant-numeric: tabular-nums;
+        }
+        #total-count-label {
+            font-variant-numeric: tabular-nums;
         }
         .status-ok {
             background: #dcfce7;
