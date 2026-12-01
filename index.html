@@ -753,7 +753,7 @@
         <!-- ฝั่งซ้าย: คีย์ชุดเลขที่ -->
         <div class="card">
             <div class="card-header">
-                <h2>คีย์ชุดเลขที่ (บวกเดินหน้าอัตโนมัติ)</h2>
+                <h2>คีย์ชุดเลขที่</h2>
                 <div style="display:flex; gap:6px; align-items:center;">
                     <button type="button" class="btn-history" onclick="toggleHistory()">📜 ประวัติ (<span id="history-count">0</span>)</button>
                     <button type="button" class="btn-fill" onclick="resetBatches()">ล้างค่าใหม่</button>
@@ -1228,14 +1228,14 @@ function renderBatchInputs() {
         return `
             <div class="batch-row">
                 <div class="batch-num">${i + 1}</div>
-                <input type="text" class="inp" maxlength="7" value="${escapeAttr(b.prefix)}"
-                    oninput="onBatchChange(${i}, 'prefix', this.value)">
-                <input type="text" class="inp" maxlength="4" value="${escapeAttr(b.start)}"
-                    oninput="onBatchChange(${i}, 'start', this.value)">
+                <input type="text" class="inp" id="prefix-inp-${i}" maxlength="7" value="${escapeAttr(b.prefix)}"
+                    oninput="onBatchChange(${i}, 'prefix', this.value, this)">
+                <input type="text" class="inp" id="start-inp-${i}" maxlength="4" value="${escapeAttr(b.start)}"
+                    oninput="onBatchChange(${i}, 'start', this.value, this)">
                 <div class="digit-box ${digit === '-' ? 'empty' : ''}" id="digit-box-${i}"
                     title="Check Digit คำนวณอัตโนมัติ">${digit}</div>
-                <input type="number" class="inp inp-qty" min="0" value="${escapeAttr(b.qty)}"
-                    oninput="onBatchChange(${i}, 'qty', this.value)">
+                <input type="number" class="inp inp-qty" id="qty-inp-${i}" min="0" value="${escapeAttr(b.qty)}"
+                    oninput="onBatchChange(${i}, 'qty', this.value, this)">
                 <div style="display:flex; gap:4px; align-items:center; justify-content:flex-end;">
                     <button type="button" class="btn-fill" id="fill-btn-${i}"
                         style="display:${showFill ? 'inline-flex' : 'none'};"
@@ -1248,9 +1248,29 @@ function renderBatchInputs() {
     }).join('');
 }
 
-function onBatchChange(index, field, val) {
+function onBatchChange(index, field, val, inputEl) {
+    let focusTargetId = null;
+
     if (field === 'qty') {
         batches[index].qty = val === '' ? '' : Math.max(0, parseInt(val, 10) || 0);
+    } else if (field === 'prefix') {
+        const formatted = formatPrefix(val);
+        batches[index].prefix = formatted;
+        if (inputEl && inputEl.value !== formatted) {
+            inputEl.value = formatted;
+        }
+        if (/^[A-Z]{2} \d{4}$/.test(formatted)) {
+            focusTargetId = `start-inp-${index}`;
+        }
+    } else if (field === 'start') {
+        const cleaned = String(val || '').replace(/\D/g, '').slice(0, 4);
+        batches[index].start = cleaned;
+        if (inputEl && inputEl.value !== cleaned) {
+            inputEl.value = cleaned;
+        }
+        if (cleaned.length === 4) {
+            focusTargetId = `qty-inp-${index}`;
+        }
     } else {
         batches[index][field] = val;
     }
@@ -1263,6 +1283,13 @@ function onBatchChange(index, field, val) {
     }
 
     updateResultsOnly();
+
+    if (focusTargetId) {
+        const nextEl = document.getElementById(focusTargetId);
+        if (nextEl && typeof nextEl.focus === 'function') {
+            nextEl.focus();
+        }
+    }
 }
 
 function addBatch() {
