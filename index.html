@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>สร้างเลขพัสดุไปรษณีย์</title>
+    <title>สร้างเลขที่ไปรษณีย์</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -773,10 +773,10 @@
 <div class="container">
     <!-- แถบบน: ล็อกยอดรวมงานส่ง -->
     <div class="top-header">
-        <h1>สร้างเลขพัสดุไปรษณีย์ (<span id="header-format-label">วาง Excel 2 ช่อง (ไม่มี TH)</span>)</h1>
+        <h1>สร้างเลขที่ไปรษณีย์</h1>
         <div class="target-box">
             <label>จำนวนงานส่งทั้งหมด:</label>
-            <input type="number" id="target-total" value="" min="1" oninput="updateAll()">
+            <input type="number" id="target-total" value="" min="1" autocomplete="off" oninput="onTargetChange()">
             <span>ชิ้น</span>
             <span id="target-badge" class="target-status status-idle">กรอกจำนวนงานส่งทั้งหมด</span>
         </div>
@@ -931,6 +931,7 @@ function saveDefaultFormat(id) {
 let customConfig = loadCustomConfig();
 let defaultFormat = loadDefaultFormat();
 let currentFormat = defaultFormat;
+let userHasEdited = false;
 
 let batches = [
     { prefix: "", start: "", qty: "" }
@@ -1077,7 +1078,6 @@ function renderFormatBar() {
     }).join('');
 
     const activeMeta = getFormatMeta(currentFormat);
-    document.getElementById('header-format-label').textContent = activeMeta.headerBadge;
     document.getElementById('btn-copy-excel').textContent = `📋 คัดลอกวาง Excel (${activeMeta.label})`;
 
     renderCustomBuilder();
@@ -1265,13 +1265,13 @@ function renderBatchInputs() {
         return `
             <div class="batch-row">
                 <div class="batch-num">${i + 1}</div>
-                <input type="text" class="inp" id="prefix-inp-${i}" maxlength="7" value="${escapeAttr(b.prefix)}"
+                <input type="text" class="inp" id="prefix-inp-${i}" maxlength="7" autocomplete="off" value="${escapeAttr(b.prefix)}"
                     oninput="onBatchChange(${i}, 'prefix', this.value, this)">
-                <input type="text" class="inp" id="start-inp-${i}" maxlength="4" value="${escapeAttr(b.start)}"
+                <input type="text" class="inp" id="start-inp-${i}" maxlength="4" autocomplete="off" value="${escapeAttr(b.start)}"
                     oninput="onBatchChange(${i}, 'start', this.value, this)">
                 <div class="digit-box ${digit === '-' ? 'empty' : ''}" id="digit-box-${i}"
                     title="Check Digit คำนวณอัตโนมัติ">${digit}</div>
-                <input type="number" class="inp inp-qty" id="qty-inp-${i}" min="0" value="${escapeAttr(b.qty)}"
+                <input type="number" class="inp inp-qty" id="qty-inp-${i}" min="0" autocomplete="off" value="${escapeAttr(b.qty)}"
                     oninput="onBatchChange(${i}, 'qty', this.value, this)"
                     onkeydown="onQtyKeydown(event, ${i})">
                 <div style="display:flex; gap:4px; align-items:center; justify-content:flex-end;">
@@ -1286,7 +1286,13 @@ function renderBatchInputs() {
     }).join('');
 }
 
+function onTargetChange() {
+    userHasEdited = true;
+    updateResultsOnly();
+}
+
 function onBatchChange(index, field, val, inputEl) {
+    userHasEdited = true;
     let focusTargetId = null;
 
     if (field === 'qty') {
@@ -1362,6 +1368,7 @@ function onQtyKeydown(event, index) {
 }
 
 function addBatch(keepPrefix = false) {
+    userHasEdited = true;
     const prefix = (keepPrefix && batches.length > 0) ? (batches[batches.length - 1].prefix || "") : "";
 
     batches.push({
@@ -1387,6 +1394,7 @@ function removeBatch(index) {
 }
 
 function fillRemaining(index) {
+    userHasEdited = true;
     const target = parseInt(document.getElementById('target-total').value || '0', 10);
     const otherSum = batches.reduce((acc, b, i) => i === index ? acc : acc + (parseInt(b.qty, 10) || 0), 0);
     batches[index].qty = Math.max(0, target - otherSum);
@@ -1756,6 +1764,7 @@ function loadHistoryItem(id) {
     const list = loadHistory();
     const item = list.find(x => x.id === id);
     if (!item) return;
+    userHasEdited = true;
     document.getElementById('target-total').value = item.target > 0 ? String(item.target) : '';
     batches = (item.batches && item.batches.length > 0)
         ? item.batches.map(b => ({ prefix: b.prefix || '', start: b.start || '', qty: b.qty ?? '' }))
@@ -1822,7 +1831,21 @@ function showToast(count, label) {
     showToastMessage(`✅ คัดลอก ${count} รายการ (${label}) แล้ว! กด Ctrl+V วางใน Excel ได้เลย`);
 }
 
-window.addEventListener('DOMContentLoaded', updateAll);
+function initCleanPage() {
+    const targetEl = document.getElementById('target-total');
+    if (targetEl) targetEl.value = '';
+    batches = [
+        { prefix: "", start: "", qty: "" }
+    ];
+    updateAll();
+}
+
+window.addEventListener('DOMContentLoaded', initCleanPage);
+window.addEventListener('pageshow', () => {
+    if (!userHasEdited) {
+        initCleanPage();
+    }
+});
 </script>
 
 </body>
